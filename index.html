@@ -193,6 +193,18 @@ body.motion-off .portrait-frame { transform:none; }
 @media(max-width:720px) { .footer-end { gap:8px; flex-wrap:wrap; justify-content:flex-end; } .motion-control { font-size:8px; padding:6px; } }
 @media(prefers-reduced-motion:reduce) { #atmosphere,.ambient-light { display:none; } *,*::before,*::after { animation:none !important; transition:none !important; } .portrait-frame { transform:none !important; } }
 
+
+/* ===== Archive rules / adult-access confirmation ===== */
+body.rules-locked{overflow:hidden}
+#archive-rules{width:min(640px,calc(100% - 30px));max-height:calc(100% - 32px);max-height:calc(100dvh - 32px);margin:auto;padding:0;border:1px solid var(--gold);background:#171217;color:var(--paper);box-shadow:0 24px 100px #000c;overflow:auto;overscroll-behavior:contain;scrollbar-color:#695044 #171217}
+#archive-rules::backdrop{background:rgba(8,5,8,.87);backdrop-filter:blur(8px)}
+.rules-head{padding:25px 30px 18px;border-bottom:1px solid var(--line);background:radial-gradient(ellipse at top right,#48202b66,transparent 70%),#20161d}
+.rules-kicker{font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--gold);margin:0 0 12px}
+.rules-head h2{font:400 clamp(29px,6vw,43px)/1.06 var(--serif);margin:0 0 8px;color:var(--paper)}
+.rules-head p:last-child{font-size:13px;line-height:1.55;color:var(--muted);margin:0}
+.rules-main{padding:6px 30px 26px}.rule-list{list-style:none;counter-reset:rule;margin:0;padding:0}.rule-list li{counter-increment:rule;display:grid;grid-template-columns:28px 1fr;gap:12px;padding:16px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.65;color:#ded1d2}.rule-list li::before{content:'0' counter(rule);font:italic 20px/1.5 var(--serif);color:var(--gold)}.rule-list strong{display:block;font:400 19px/1.25 var(--serif);color:var(--gold-light);margin:0 0 5px}.rule-list a{color:var(--gold-light);text-decoration:underline;text-underline-offset:2px}.rule-consent{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);padding:13px;margin-top:18px;background:#22171e;cursor:pointer;font-size:13px;line-height:1.5}.rule-consent input{appearance:auto;accent-color:var(--gold);width:19px;height:19px;flex:0 0 19px;margin:1px 0 0}.rules-enter{display:block;width:100%;margin-top:12px;padding:14px 12px;border:1px solid var(--gold);background:var(--gold);color:#1a1216;font:700 12px/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer}.rules-enter:disabled{background:#2a2026;color:#a99ba0;border-color:var(--line);cursor:not-allowed}.rules-enter:not(:disabled):hover{background:var(--gold-light)}.rules-enter:focus-visible,.rule-consent input:focus-visible{outline:2px solid var(--gold-light);outline-offset:3px}.rules-footnote{color:var(--muted);font-size:11px;line-height:1.5;margin:12px 0 0;text-align:center}.rules-noscript{position:fixed;inset:0;z-index:99999;background:#171217;color:#f0e7df;display:grid;place-items:center;padding:24px;text-align:center}.rules-button{white-space:nowrap}
+@media(max-width:560px){.rules-head{padding:19px 17px 15px}.rules-main{padding:4px 17px 19px}.rule-list li{gap:9px;grid-template-columns:23px 1fr;padding:12px 0}.rule-list strong{font-size:17px}.rule-list li{font-size:12px}.rule-consent{font-size:12px}.rules-enter{padding:12px 8px}.rules-footnote{font-size:10px}}
+
 </style>
 </head>
 <body>
@@ -247,7 +259,7 @@ body.motion-off .portrait-frame { transform:none; }
   </main>
   <footer class="footer">
     <span>© 2026 Loviatar</span>
-    <div class="footer-end"><button type="button" class="motion-control" id="motion-control" aria-pressed="true" hidden>Motion on</button><span class="footer-mark">Created with intent &nbsp; ◇</span></div>
+    <div class="footer-end"><button type="button" class="motion-control rules-button" id="review-rules">Rules &amp; credits</button><button type="button" class="motion-control" id="motion-control" aria-pressed="true" hidden>Motion on</button><span class="footer-mark">Created with intent &nbsp; ◇</span></div>
   </footer>
 </div>
 
@@ -308,6 +320,37 @@ body.motion-off .portrait-frame { transform:none; }
   frame.addEventListener('pointermove',e=>{ if(!allowed() || !fine.matches) return; const r=frame.getBoundingClientRect(); frame.style.setProperty('--rx',((.5-(e.clientY-r.top)/r.height)*4)+'deg'); frame.style.setProperty('--ry',(((e.clientX-r.left)/r.width-.5)*4)+'deg'); },{passive:true});
   frame.addEventListener('pointerleave',()=>{frame.style.setProperty('--rx','0deg');frame.style.setProperty('--ry','0deg');});
   resize(); if(allowed()) body.classList.add('js-motion'); sync();
+})();
+</script>
+
+
+<dialog id="archive-rules" aria-labelledby="rules-title" aria-describedby="rules-intro">
+  <div class="rules-head"><p class="rules-kicker">◇ &nbsp; LOVIATAR / ENTRY REQUIREMENTS</p><h2 id="rules-title">Before you enter</h2><p id="rules-intro">Please read and agree to the following rules before entering the archive.</p></div>
+  <form id="rules-form" class="rules-main">
+    <ol class="rule-list">
+      <li><div><strong>18+ only · Minors do not interact.</strong> All content on this site is intended for adults only. You must be 18 years of age or older to enter or use this archive.</div></li>
+      <li><div><strong>Credit is mandatory.</strong> Any code used from this site MUST give credit to its creator, Loviatar. The Bot Bio Code Snippets and CSS Code Snippets sections provide different “Made by Loviatar” credit codes. Any of those versions is acceptable, provided the credit is easily VISIBLE wherever my code is used.</div></li>
+      <li><div><strong>Removal upon request.</strong> By using ANY code from this site, you agree that if I, Loviatar, request that you take it down, you <b>must</b> take it down.</div></li>
+    </ol>
+    <label class="rule-consent"><input type="checkbox" id="rules-agree" required><span>I agree to these rules and confirm that I am 18 years of age or older.</span></label>
+    <button type="submit" id="rules-enter" class="rules-enter" disabled>Agree &amp; enter the archive &nbsp; ◇</button>
+    <p class="rules-footnote">If you are under 18 or do not agree to these rules, please leave this site.</p>
+  </form>
+</dialog>
+<noscript><div class="rules-noscript">This archive is for adults aged 18+ only. JavaScript is required to confirm your age and agreement to the archive rules.</div></noscript>
+<script>
+(() => {
+  'use strict';
+  const key='loviatar-archive-rules-v1', dialog=document.getElementById('archive-rules'), check=document.getElementById('rules-agree'), enter=document.getElementById('rules-enter'), form=document.getElementById('rules-form'), review=document.getElementById('review-rules');
+  let accepted=false;
+  try { accepted=localStorage.getItem(key)==='accepted'; } catch (_) {}
+  function sync(){enter.disabled=!check.checked;}
+  function show(){if(dialog.open)return;check.checked=false;sync();document.body.classList.add('rules-locked');dialog.showModal();dialog.scrollTop=0;}
+  check.addEventListener('change',sync);
+  dialog.addEventListener('cancel',e=>e.preventDefault());
+  form.addEventListener('submit',e=>{e.preventDefault();if(!check.checked)return;accepted=true;try{localStorage.setItem(key,'accepted');}catch(_){}dialog.close();document.body.classList.remove('rules-locked');});
+  review.addEventListener('click',show);
+  if(!accepted)show();
 })();
 </script>
 
