@@ -137,9 +137,20 @@ body:not(.oracle-home)>dialog#detail{background:#15110e;border-color:#b48b53;box
   .oracle-home .portal-group .portal .name { animation:none!important; }
 }
 
+
+/* Cinematic background: keep the embedded artwork visible until playback. */
+#background-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;pointer-events:none;z-index:-4;opacity:0;transition:opacity .8s ease;}
+.scene.video-visible #background-video{opacity:1;}
+/* Illuminate the moving image instead of showing a second, static portrait. */
+.scene.video-visible .art-light{background-image:none;filter:none;-webkit-backdrop-filter:brightness(1.48) saturate(1.1);backdrop-filter:brightness(1.48) saturate(1.1);}
+@media(max-width:800px){#background-video{height:clamp(360px,77vw,510px);bottom:auto;}}
+.motion-off #background-video{opacity:0!important;}
+@media(prefers-reduced-motion:reduce){#background-video{display:none!important;}}
+
 </style></head>
 <body class="oracle-home"><header class="oracle-header"><a class="oracle-brand" href="index.html"><span>✧</span> LOVIATAR</a><span class="sub">The archive · Creator resources</span></header>
-<main class="scene" aria-label="Explore Loviatar's archive"><div class="artwork" role="img" aria-label="Loviatar holding a glowing crystal orb beneath a golden celestial halo"></div><div class="art-light" aria-hidden="true"></div><div class="scene-shade" aria-hidden="true"></div><canvas class="magic-canvas" aria-hidden="true"></canvas><svg class="orbit-traces" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M300 60 C100 100 66 250 97 355 S195 505 335 545"/><path class="fine" d="M315 49 C95 94 45 252 79 367 S185 523 345 554"/><path class="sweep" d="M300 60 C100 100 66 250 97 355 S195 505 335 545"/><path d="M700 60 C900 100 934 250 903 355 S805 505 665 545"/><path class="fine" d="M685 49 C905 94 955 252 921 367 S815 523 655 554"/><path class="sweep" d="M700 60 C900 100 934 250 903 355 S805 505 665 545"/></svg>
+<main class="scene" aria-label="Explore Loviatar's archive"><div class="artwork" role="img" aria-label="Loviatar holding a glowing crystal orb beneath a golden celestial halo"></div><!-- VIDEO BACKGROUND: replace the direct media URL here. For local hosting, upload assets/loviatar.mp4. -->
+<video id="background-video" muted playsinline preload="none" aria-hidden="true" tabindex="-1" data-video-url="https://i.imgur.com/gCzMTL8.mp4" data-local-fallback="assets/loviatar.mp4"></video><div class="art-light" aria-hidden="true"></div><div class="scene-shade" aria-hidden="true"></div><canvas class="magic-canvas" aria-hidden="true"></canvas><svg class="orbit-traces" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M300 60 C100 100 66 250 97 355 S195 505 335 545"/><path class="fine" d="M315 49 C95 94 45 252 79 367 S185 523 345 554"/><path class="sweep" d="M300 60 C100 100 66 250 97 355 S195 505 335 545"/><path d="M700 60 C900 100 934 250 903 355 S805 505 665 545"/><path class="fine" d="M685 49 C905 94 955 252 921 367 S815 523 655 554"/><path class="sweep" d="M700 60 C900 100 934 250 903 355 S805 505 665 545"/></svg>
 <div class="scene-caption"><span>Characters · Creation · Craft</span><h1>The Archive</h1></div>
 <nav class="portal-group left" aria-label="Loviatar and JanitorAI"><h2>Loviatar &amp; JanitorAI</h2>
 <button class="portal" type="button" data-info="about"><span class="rune"><b>✧</b></span><span><span class="name">About Loviatar</span><small>Meet the archivist</small></span><span class="arrow">›</span></button>
@@ -188,4 +199,49 @@ w.style.setProperty('--wave-y',((rune.top+rune.height/2-rect.top)/rect.height*10
 portal.append(w);w.addEventListener('animationend',()=>w.remove(),{once:true});setTimeout(()=>w.remove(),1500);}
 portal.addEventListener('pointerenter',e=>{if(e.pointerType!=='touch')wave(e)});
 portal.addEventListener('focus',wave);portal.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')wave(e)});
-}})();</script></body></html>
+}})();</script><script>
+/* Play the background once, after the page is ready and the entry rules are accepted. */
+(()=>{
+  const v=document.getElementById('background-video');
+  const scene=document.querySelector('.scene');
+  const body=document.body;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const gate=document.getElementById('archive-rules');
+  let ready=document.readyState==='complete', loaded=false, finished=false, failed=false, pending=false;
+  v.muted=true; v.defaultMuted=true; v.loop=false; v.playsInline=true;
+  function allowed(){return ready&&!document.hidden&&!reduced.matches&&!body.classList.contains('motion-off')&&!gate?.open;}
+  function hide(){scene.classList.remove('video-visible');}
+  function sync(){
+    if(!allowed()){v.pause();hide();return;}
+    if(failed)return;
+    if(finished){scene.classList.add('video-visible');return;}
+    if(!loaded){
+      loaded=true;
+      // Use native source fallback if the Imgur file is unavailable.
+      for(const url of [v.dataset.videoUrl,v.dataset.localFallback].filter(Boolean)){
+        const source=document.createElement('source'); source.src=url; source.type='video/mp4';v.append(source);
+      }
+      v.preload='auto';v.load();
+    }
+    if(pending||!v.paused)return;
+    pending=true;
+    v.play().catch(()=>{if(v.paused)hide();}).finally(()=>{pending=false;});
+  }
+  v.addEventListener('playing',()=>{if(allowed())scene.classList.add('video-visible');else v.pause();});
+  v.addEventListener('ended',()=>{finished=true;if(allowed())scene.classList.add('video-visible');});
+  v.addEventListener('error',()=>{failed=true;hide();});
+  v.addEventListener('emptied',hide);
+  // If every source fails, browsers may dispatch the error on the last source only.
+  v.addEventListener('error',e=>{if(e.target.tagName==='SOURCE'&&e.target===v.lastElementChild){failed=true;hide();}},true);
+  if(!ready)window.addEventListener('load',()=>{ready=true;sync();},{once:true});
+  gate?.addEventListener('close',sync);
+  if(gate)new MutationObserver(sync).observe(gate,{attributes:true,attributeFilter:['open']});
+  new MutationObserver(sync).observe(body,{attributes:true,attributeFilter:['class']});
+  reduced.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+  // Retry on a user gesture if autoplay was blocked by the browser.
+  document.addEventListener('pointerdown',()=>{if(v.paused&&!finished)sync();},{passive:true});
+  sync();
+})();
+</script>
+</body></html>
