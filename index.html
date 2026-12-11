@@ -149,8 +149,8 @@ body:not(.oracle-home)>dialog#detail{background:#15110e;border-color:#b48b53;box
 
 </style></head>
 <body class="oracle-home"><header class="oracle-header"><a class="oracle-brand" href="index.html"><span>✧</span> LOVIATAR</a><span class="sub">The archive · Creator resources</span></header>
-<main class="scene" aria-label="Explore Loviatar's archive"><div class="artwork" role="img" aria-label="Loviatar holding a glowing crystal orb beneath a golden celestial halo"></div><!-- VIDEO BACKGROUND: replace the direct media URL here. For local hosting, upload assets/loviatar.mp4. -->
-<video id="background-video" muted playsinline preload="none" aria-hidden="true" tabindex="-1" data-video-url="https://i.imgur.com/gCzMTL8.mp4" data-local-fallback="assets/loviatar.mp4"></video><div class="art-light" aria-hidden="true"></div><div class="scene-shade" aria-hidden="true"></div><canvas class="magic-canvas" aria-hidden="true"></canvas><svg class="orbit-traces" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M300 60 C100 100 66 250 97 355 S195 505 335 545"/><path class="fine" d="M315 49 C95 94 45 252 79 367 S185 523 345 554"/><path class="sweep" d="M300 60 C100 100 66 250 97 355 S195 505 335 545"/><path d="M700 60 C900 100 934 250 903 355 S805 505 665 545"/><path class="fine" d="M685 49 C905 94 955 252 921 367 S815 523 655 554"/><path class="sweep" d="M700 60 C900 100 934 250 903 355 S805 505 665 545"/></svg>
+<main class="scene" aria-label="Explore Loviatar's archive"><div class="artwork" role="img" aria-label="Loviatar holding a glowing crystal orb beneath a golden celestial halo"></div><!-- VIDEO BACKGROUND: upload your original MP4 to assets/loviatar.mp4. -->
+<video id="background-video" muted playsinline preload="none" aria-hidden="true" tabindex="-1" data-video-url="assets/loviatar.mp4"></video><div class="art-light" aria-hidden="true"></div><div class="scene-shade" aria-hidden="true"></div><canvas class="magic-canvas" aria-hidden="true"></canvas><svg class="orbit-traces" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M300 60 C100 100 66 250 97 355 S195 505 335 545"/><path class="fine" d="M315 49 C95 94 45 252 79 367 S185 523 345 554"/><path class="sweep" d="M300 60 C100 100 66 250 97 355 S195 505 335 545"/><path d="M700 60 C900 100 934 250 903 355 S805 505 665 545"/><path class="fine" d="M685 49 C905 94 955 252 921 367 S815 523 655 554"/><path class="sweep" d="M700 60 C900 100 934 250 903 355 S805 505 665 545"/></svg>
 <div class="scene-caption"><span>Characters · Creation · Craft</span><h1>The Archive</h1></div>
 <nav class="portal-group left" aria-label="Loviatar and JanitorAI"><h2>Loviatar &amp; JanitorAI</h2>
 <button class="portal" type="button" data-info="about"><span class="rune"><b>✧</b></span><span><span class="name">About Loviatar</span><small>Meet the archivist</small></span><span class="arrow">›</span></button>
@@ -217,7 +217,7 @@ portal.addEventListener('focus',wave);portal.addEventListener('pointerdown',e=>{
     if(finished){scene.classList.add('video-visible');return;}
     if(!loaded){
       loaded=true;
-      // Use native source fallback if the Imgur file is unavailable.
+      // Load the locally hosted original MP4; the static artwork remains as a visual fallback.
       for(const url of [v.dataset.videoUrl,v.dataset.localFallback].filter(Boolean)){
         const source=document.createElement('source'); source.src=url; source.type='video/mp4';v.append(source);
       }
