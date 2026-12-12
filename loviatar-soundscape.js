@@ -1,121 +1,99 @@
-/* Loviatar — Arcane Soundscape v1.0
-   Original synthesized UI sounds. No audio files, analytics, or external requests.
-   Install with <script defer src="loviatar-soundscape.js"></script>.
-*/
+/* LOVIATAR • Arcane Soundscape v2 — persistent ambient player and polyphonic UI chimes.
+   Install once per page, outside <style>: <script defer src="loviatar-soundscape.js?v=2"></script> */
 (() => {
-  'use strict';
-  if (window.__loviatarSoundscape) return;
-  window.__loviatarSoundscape = true;
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  const KEY = 'loviatar-soundscape-v1';
-  let prefs = {enabled:false, volume:15, hover:true};
-  try { const p = JSON.parse(localStorage.getItem(KEY)); if(p && typeof p === 'object') prefs = {enabled:p.enabled===true, volume:Number.isFinite(p.volume)?Math.max(0,Math.min(100,p.volume)):15, hover:p.hover!==false}; } catch (_) {}
-  let ctx, master, busyUntil=0, lastHover=0, lastHoverTarget=null;
-  const voices = new Set();
-  const lastSound = new Map();
-  const save = () => {try {localStorage.setItem(KEY,JSON.stringify(prefs));} catch (_) {}};
-  const syncGain = () => {if(master && ctx) master.gain.setTargetAtTime(prefs.enabled ? 0.30*Math.pow(prefs.volume/100,0.85) : 0,ctx.currentTime,.025);};
-  function unlock() {
-    if(!Audio || !prefs.enabled) return;
-    try {
-      if(!ctx) {ctx=new Audio();master=ctx.createGain();master.gain.value=0;const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-22;limiter.ratio.value=5;master.connect(limiter);limiter.connect(ctx.destination);syncGain();}
-      if(ctx.state==='suspended') ctx.resume().catch(()=>{});
-    } catch (_) {}
-  }
-  function tone(freq,offset,duration,amp,type='sine',endFreq=freq) {
-    const t=ctx.currentTime+offset, end=t+duration;
-    const o=ctx.createOscillator(), g=ctx.createGain();
-    o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(endFreq,end);
-    g.gain.setValueAtTime(.00001,t);g.gain.exponentialRampToValueAtTime(amp,t+Math.min(.055,duration*.23));g.gain.exponentialRampToValueAtTime(.00001,end);
-    o.connect(g);g.connect(master);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect();};o.start(t);o.stop(end+.015);
-  }
-  function bell(f,t,d,a) {tone(f,t,d,a);tone(f*2.01,t,d*.55,a*.13);tone(f*3.006,t,d*.32,a*.035);}
-  function hush(t,d,a) {
-    const count=Math.ceil(ctx.sampleRate*d), buffer=ctx.createBuffer(1,count,ctx.sampleRate), data=buffer.getChannelData(0);
-    let low=0;for(let i=0;i<count;i++){low=.93*low+.07*(Math.random()*2-1);data[i]=low;}
-    const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain(),start=ctx.currentTime+t;
-    source.buffer=buffer;filter.type='bandpass';filter.frequency.setValueAtTime(750,start);filter.frequency.exponentialRampToValueAtTime(1500,start+d);filter.Q.value=.7;
-    gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(a,start+d*.28);gain.gain.linearRampToValueAtTime(0,start+d);
-    source.connect(filter);filter.connect(gain);gain.connect(master);voices.add(source);source.onended=()=>{voices.delete(source);source.disconnect();filter.disconnect();gain.disconnect();};source.start(start);
-  }
-  function mediaPlaying(){
-    const active = d => Array.from(d.querySelectorAll('audio,video')).some(x=>!x.paused&&!x.ended&&!x.muted&&x.volume>0);
-    if(active(document))return true;
-    for(const f of document.querySelectorAll('iframe')){try{if(f.contentDocument&&active(f.contentDocument))return true;}catch(_){}}
-    return false;
-  }
-  function play(kind,force=false){
-    if(!prefs.enabled||!prefs.volume||!ctx||ctx.state!=='running'||document.hidden||(!force&&mediaPlaying()))return;
-    const now=performance.now();if(now-(lastSound.get(kind)??-10000)<(kind==='orb'?850:kind==='hover'||kind==='hoverWarm'?500:240))return;
-    if(!force&&now<busyUntil&&['hover','hoverWarm','variant','tap'].includes(kind))return;
-    // Short envelopes, conservative gain, and no sustained ambient music.
-    switch(kind){
-      case 'hoverWarm':bell(587.33,0,.25,.085);break;
-      case 'hover':bell(783.99,0,.25,.075);break;
-      case 'tap':bell(523.25,0,.22,.13);bell(783.99,.035,.25,.05);break;
-      case 'open':hush(0,.40,.13);bell(523.25,.015,.48,.11);bell(783.99,.095,.39,.065);break;
-      case 'close':bell(587.33,0,.28,.09);bell(392,.055,.34,.08);break;
-      case 'variant':bell(659.25,0,.22,.085);break;
-      case 'copy':bell(659.25,0,.31,.13);bell(880,.105,.42,.10);break;
-      case 'download':bell(523.25,0,.34,.12);bell(659.25,.08,.36,.09);bell(783.99,.16,.42,.075);break;
-      case 'orb':hush(0,.65,.17);bell(261.63,0,.85,.13);bell(523.25,.035,.72,.13);bell(783.99,.14,.58,.08);bell(1046.5,.24,.46,.035);break;
-      case 'welcome':hush(0,.47,.13);bell(392,0,.50,.11);bell(523.25,.10,.45,.105);bell(659.25,.20,.46,.075);break;
-      default:return;
-    }
-    lastSound.set(kind,now);
-    busyUntil=now+(['orb','welcome','open','copy','download'].includes(kind)?350:160);
-  }
-  function stop(){if(ctx){syncGain();for(const o of voices){try{o.stop(ctx.currentTime+.03);}catch(_){}}}}
-  const controls=document.createElement('style');controls.textContent=`
-    #lv-sound-button{font:inherit;font-size:10px;letter-spacing:.10em;text-transform:uppercase;color:var(--gold-light,#e4c38d);background:transparent;border:0;padding:8px 4px;cursor:pointer;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
-    #lv-sound-button:hover,#lv-sound-button:focus-visible{color:#fff0c9;text-shadow:0 0 10px #d7a75e}
-    #lv-sound-dialog{width:min(410px,calc(100% - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;padding:23px;background:linear-gradient(145deg,#21180f,#100c09 75%);border:1px solid #a68452;color:#f2e5d0;border-radius:3px;box-shadow:0 15px 80px #000b;display:none;font:14px/1.5 Arial,sans-serif}
-    #lv-sound-dialog[open]{display:block}#lv-sound-dialog::backdrop{background:#080603a8;backdrop-filter:blur(4px)}
-    #lv-sound-dialog *{box-sizing:border-box}#lv-sound-dialog h2{font:400 29px/1.2 Georgia,serif;margin:9px 0 7px;color:#f0d2a2}#lv-sound-dialog p{margin:0 0 13px;color:#c5b49b;font-size:13px}#lv-sound-dialog .lv-kicker{font:10px Arial,sans-serif;color:#cba36b;letter-spacing:.18em;text-transform:uppercase}#lv-sound-dialog .lv-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0}#lv-sound-dialog .lv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#lv-sound-dialog button{cursor:pointer;min-height:40px;background:#2a2015;border:1px solid #775c39;color:#f4dbb3;padding:8px 12px;font:inherit;border-radius:2px}#lv-sound-dialog button:hover{border-color:#e1b775}#lv-sound-dialog button:disabled{opacity:.45;cursor:default}#lv-sound-dialog .lv-toggle[aria-pressed=true]{background:#cba36b;color:#160f09}#lv-sound-dialog input{accent-color:#cba36b}#lv-sound-dialog input[type=range]{display:block;width:100%;margin:8px 0 16px}#lv-sound-dialog :focus-visible,#lv-sound-orb:focus-visible{outline:2px solid #f1c985;outline-offset:3px}
-    #lv-sound-orb{position:absolute;z-index:1;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation}#lv-sound-orb[hidden]{display:none!important}#lv-sound-orb:focus-visible{box-shadow:0 0 20px #e9b46e66}#lv-sound-orb .lv-orb-wave{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#ffe0a94d,transparent 72%);animation:lv-orb-ripple .85s ease-out both}@keyframes lv-orb-ripple{from{transform:scale(.5);opacity:1}to{transform:scale(2.6);opacity:0}}@media(prefers-reduced-motion:reduce){#lv-sound-orb .lv-orb-wave{animation:none;opacity:0}}body.motion-off #lv-sound-orb .lv-orb-wave{animation:none;opacity:0}
-  `;document.head.append(controls);
-  const button=document.createElement('button');button.id='lv-sound-button';button.type='button';button.setAttribute('aria-haspopup','dialog');
-  const footer=document.querySelector('.oracle-footer-actions')||document.querySelector('footer')||document.body;footer.append(button);
-  const panel=document.createElement('dialog');panel.id='lv-sound-dialog';panel.setAttribute('aria-labelledby','lv-sound-title');panel.innerHTML=`<div class="lv-kicker">✧ Loviatar / Atmosphere</div><h2 id="lv-sound-title">Arcane sounds</h2><p>Soft crystal chimes and gentle magical echoes. No background music. Sound is optional and starts only when you enable it.</p><div class="lv-line"><span>Sound effects</span><button type="button" class="lv-toggle" aria-pressed="false">Disabled</button></div><div class="lv-line"><label for="lv-sound-volume">Volume</label><output id="lv-sound-value" for="lv-sound-volume">15%</output></div><input id="lv-sound-volume" type="range" min="0" max="100" step="1" value="15"><label class="lv-line"><span>Gentle hover chimes</span><input type="checkbox" id="lv-sound-hover" checked></label><p id="lv-sound-status" role="status">Your preferences are remembered on this browser.</p><div class="lv-actions"><button type="button" id="lv-sound-test">Preview chime</button><button type="button" id="lv-sound-done">Done</button></div>`;document.body.append(panel);
-  const toggle=panel.querySelector('.lv-toggle'),slider=panel.querySelector('input[type=range]'),hover=panel.querySelector('#lv-sound-hover'),test=panel.querySelector('#lv-sound-test'),status=panel.querySelector('#lv-sound-status');
-  function refresh(){button.textContent=prefs.enabled?'✧ Sound on':'✧ Sound off';button.setAttribute('aria-label','Arcane sound settings, sound '+(prefs.enabled?'on':'off'));toggle.textContent=prefs.enabled?'Enabled':'Disabled';toggle.setAttribute('aria-pressed',String(prefs.enabled));slider.value=prefs.volume;panel.querySelector('output').textContent=prefs.volume+'%';hover.checked=prefs.hover;slider.disabled=!prefs.enabled;hover.disabled=!prefs.enabled;test.disabled=!prefs.enabled; if(orb)orb.hidden=!prefs.enabled;}
-  let orb=null;
-  if(!Audio){toggle.disabled=true;status.textContent='This browser does not support synthesized audio.';}
-  button.addEventListener('click',()=>{refresh();if(!panel.open)panel.showModal();});
-  toggle.addEventListener('click',async()=>{prefs.enabled=!prefs.enabled;save();refresh();if(!prefs.enabled){stop();return;}unlock();syncGain();try{if(ctx&&ctx.state!=='running')await ctx.resume();}catch(_){}if(ctx?.state==='running'){status.textContent='Sound enabled. Try a preview chime.';play('welcome',true);}else status.textContent='Audio is unavailable. Try the preview button after enabling sound.';});
-  slider.addEventListener('input',()=>{prefs.volume=Number(slider.value);save();syncGain();panel.querySelector('output').textContent=prefs.volume+'%';});
-  hover.addEventListener('change',()=>{prefs.hover=hover.checked;save();});
-  test.addEventListener('click',async()=>{unlock();try{if(ctx&&ctx.state!=='running')await ctx.resume();}catch(_){}play('copy',true);});
-  panel.querySelector('#lv-sound-done').addEventListener('click',()=>panel.close());
-  // Unlock only after a trusted user gesture. Never autoplay on page load.
-  document.addEventListener('pointerdown',()=>unlock(),true);document.addEventListener('keydown',()=>unlock(),true);
-  const hoverSelector='.portal,.entry-button,.entry-action,.resource-link,.topbar nav a,.variant';
-  const isPreview=e=>!!e.closest('.live-preview,.thumb-inner,.frame-shell,.preview-stage,audio,video,iframe,#lv-sound-dialog');
-  document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||!prefs.hover||!prefs.enabled||!(e.target instanceof Element))return;const el=e.target.closest(hoverSelector);if(!el||isPreview(el)||el.contains(e.relatedTarget))return;const now=performance.now();if(now-lastHover<550||el===lastHoverTarget&&now-lastHover<950)return;lastHover=now;lastHoverTarget=el;play(el.closest('.portal-group.left,.portal-group[data-side="left"]')?'hoverWarm':'hover');});
-  // Delegate to page-level controls; leave actual bot bio preview controls untouched.
-  document.addEventListener('click',e=>{if(!e.isTrusted||!(e.target instanceof Element))return;const el=e.target.closest('button,a,summary');if(!el||isPreview(el)||el===button||el===orb)return;const text=(el.textContent||'').trim().toLowerCase();if(el.closest('#archive-rules')){if(/agree.*enter/.test(text)&&!el.disabled)play('welcome');return;}
-    if(el.matches('.close,.info-close,[data-info],.entry-button,.entry-action,#open-credits,[data-rules]'))return; // dialog changes handled once below
-    if(/\bcopy\b/.test(text)&&el.matches('button')){return;} // confirmation observed below, not guessed from click
-    if(/download/.test(text)||el.hasAttribute('download')){play('download');return;}
-    if(el.matches('.variant,.device,.mode,.chip,.quiet')||el.getAttribute('aria-pressed')!==null){play('variant');return;}
-    if(el.matches('a,button,summary'))play('tap');
-  },true);
-  // Dialog open/close and confirmed copy feedback; ignore our own and privacy dialogs.
-  const watched=new Set(['oracle-info','detail']);
-  const states=new WeakMap();
-  const observeDialog=()=>{for(const d of document.querySelectorAll('dialog')){if(!watched.has(d.id))continue;if(!states.has(d))states.set(d,false);const before=states.get(d);if(before!==d.open){states.set(d,d.open);play(d.open?'open':'close');}}};
-  const copies=new WeakMap();
-  function copyStatus(node){if(!(node instanceof Element))return;const el=node.closest('#copy-status,#toast,.copy-status');if(!el||el.hidden)return;const text=el.textContent.trim();const now=performance.now();if(/^(copied\b|code copied\b|html copied\b|css copied\b)/i.test(text)&&now-(copies.get(el)||-10000)>400){copies.set(el,now);play('copy');}}
-  const observer=new MutationObserver(records=>{let dialogs=false;for(const r of records){if(r.type==='attributes'&&r.attributeName==='open'&&r.target.tagName==='DIALOG')dialogs=true;const n=r.target.nodeType===1?r.target:r.target.parentElement;copyStatus(n);if(r.type==='childList')for(const a of r.addedNodes)if(a.nodeType===1){copyStatus(a);if(a.tagName==='DIALOG')dialogs=true;}}if(dialogs)observeDialog();});
-  observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['open','hidden']});observeDialog();
-  // Optional hidden-in-plain-sight hit target over the crystal on the current homepage.
-  const scene=document.querySelector('.scene'),art=scene?.querySelector('.artwork');
-  if(scene&&art){orb=document.createElement('button');orb.id='lv-sound-orb';orb.type='button';orb.title='Touch the crystal';orb.setAttribute('aria-label','Play the crystal orb resonance');scene.append(orb);
-    function place(){const a=art.getBoundingClientRect(),s=scene.getBoundingClientRect();if(!a.width||!a.height)return;const scale=Math.max(a.width/1648,a.height/928);const x=a.left-s.left+(a.width-1648*scale)/2+828*scale;const y=a.top-s.top+(a.height-928*scale)/2+609*scale;orb.style.left=x+'px';orb.style.top=y+'px';orb.style.width=orb.style.height=Math.max(38,Math.min(200,172*scale))+'px';}
-    place();window.addEventListener('resize',place,{passive:true});if(window.ResizeObserver)new ResizeObserver(place).observe(art);
-    orb.addEventListener('click',async()=>{unlock();try{if(ctx&&ctx.state!=='running')await ctx.resume();}catch(_){}play('orb');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.body.classList.contains('motion-off')){const w=document.createElement('span');w.className='lv-orb-wave';orb.append(w);setTimeout(()=>w.remove(),900);}});
-  }
-  window.addEventListener('storage',e=>{if(e.key!==KEY)return;try{const p=JSON.parse(e.newValue);if(!p)return;prefs={enabled:p.enabled===true,volume:Math.max(0,Math.min(100,Number(p.volume)||0)),hover:p.hover!==false};refresh();syncGain();if(!prefs.enabled)stop();}catch(_){}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
-  refresh();
+'use strict';
+// The top-level archive owns the audio. Nested previews must never start another soundtrack.
+if (window.top !== window.self) return;
+if (window.__loviatarSoundscape) return;
+window.__loviatarSoundscape = true;
+const scriptURL = document.currentScript?.src || new URL('loviatar-soundscape.js', location.href).href;
+const root = new URL('./', scriptURL);
+const tracks = [
+ ['Landsick (Slowed + Reverb)','01-landsick.mp3'],
+ ['Main Theme — Mouthwashing OST','02-mouthwashing.mp3'],
+ ['Handprint — Backrooms (Slowed)','03-handprint.mp3'],
+ ['i was only temporary 2 u','04-temporary.mp3']
+].map(([title,file])=>({title,url:new URL('assets/music/'+file,root).href}));
+const KEY='loviatar-ambient-v2', SESSION='loviatar-ambient-position-v2';
+const read=(store,key)=>{try{return JSON.parse(store.getItem(key))||{};}catch(_){return {};}};
+const write=(store,key,val)=>{try{store.setItem(key,JSON.stringify(val));}catch(_){}};
+const stores={local:null,session:null};try{stores.local=window.localStorage;}catch(_){}try{stores.session=window.sessionStorage;}catch(_){}
+const old=read(stores.local,KEY), saved=read(stores.session,SESSION);
+let musicOn=old.musicOn!==false, effectsOn=old.effectsOn!==false, hoverOn=old.hoverOn!==false;
+let volume=30, effectVolume=Number.isFinite(old.effectVolume)?Math.max(0,Math.min(100,old.effectVolume)):30;
+let track=Number.isInteger(saved.track)&&saved.track>=0&&saved.track<tracks.length?saved.track:0;
+let pendingTime=Number.isFinite(saved.time)?Math.max(0,saved.time):0;
+let blocked=false, failed=false, ducked=false, audioReady=false, attempt=null, playGeneration=0;
+const music=new Audio();music.id='lv-ambient-audio';music.preload='metadata';music.volume=.3;
+music.setAttribute('aria-hidden','true');document.body.append(music);
+const prefs=()=>write(stores.local,KEY,{musicOn,effectsOn,hoverOn,effectVolume});
+const remember=()=>write(stores.session,SESSION,{track,time:audioReady?(music.currentTime||0):pendingTime});
+const fmt=t=>Number.isFinite(t)?`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`:'0:00';
+const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
+const style=document.createElement('style');style.textContent=`
+:root{--lv-player-space:92px}body.lv-audio-owner{padding-bottom:var(--lv-player-space)!important}body.lv-route-active{overflow:hidden!important}body.lv-audio-owner #lovi-analytics-settings,body.lv-audio-owner #lovi-analytics-panel{bottom:calc(var(--lv-player-space) + 8px)!important}body.lv-route-active.lv-child-privacy #lovi-analytics-settings,body.lv-route-active.lv-child-privacy #lovi-analytics-panel{display:none!important}
+#lv-ambient-frame{position:fixed;inset:0 0 var(--lv-player-space) 0;width:100%;height:calc(100% - var(--lv-player-space));height:calc(100dvh - var(--lv-player-space));border:0;background:#0b0907;z-index:12000;display:block}#lv-ambient-frame[hidden]{display:none!important}
+#lv-ambient-player{position:fixed;z-index:13000;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(580px,calc(100% - 24px));box-sizing:border-box;color:#f5dfbb;font:12px/1.4 'Segoe UI',Arial,sans-serif;background:linear-gradient(115deg,#24180feF,#100b08f5 50%,#24180fef);border:1px solid #ba93556b;border-radius:22px;padding:9px 14px 8px;box-shadow:0 0 25px #bc884419,0 10px 34px #0009,inset 0 1px #ffe1aa1c;backdrop-filter:blur(16px);isolation:isolate}
+#lv-ambient-player *{box-sizing:border-box}#lv-ambient-player .lv-main{display:flex;align-items:center;gap:8px;min-width:0}#lv-ambient-player .lv-track{min-width:0;flex:1}#lv-ambient-player .lv-kicker{font-size:8px;letter-spacing:.19em;color:#d3ad77;text-transform:uppercase;display:block}#lv-ambient-player .lv-title{font:400 15px/1.3 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;color:#f9e8cc}#lv-ambient-player button{background:none;border:0;padding:5px;color:#dfbc84;cursor:pointer;min-width:30px;min-height:32px;font:inherit;display:inline-grid;place-items:center;border-radius:50%;flex-shrink:0}#lv-ambient-player button:hover,#lv-ambient-player button:focus-visible{color:#fff4d2;background:#d3ab6a17;text-shadow:0 0 12px #efc078;outline-offset:2px}#lv-ambient-player button svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}#lv-ambient-player #lv-play{border:1px solid #b48b5570;width:35px;height:35px;background:#d1a36a13}#lv-ambient-player .lv-volume{display:flex;align-items:center;gap:5px;color:#d3ad77;font-size:10px;white-space:nowrap}#lv-ambient-player input[type=range]{accent-color:#d9b27a;cursor:pointer;margin:0;min-width:0;height:13px}#lv-volume{width:68px}#lv-ambient-player .lv-progress{display:flex;gap:8px;align-items:center;font-size:9px;color:#c1a988;margin-top:4px;font-variant-numeric:tabular-nums}#lv-seek{flex:1;width:100%;min-width:0}#lv-state{font-size:9px;line-height:1.2;color:#d8b888;margin:3px 0 0;display:none}#lv-state:not(:empty){display:block}#lv-ambient-player :focus-visible,#lv-audio-settings :focus-visible{outline:2px solid #f7d39b;outline-offset:3px}#lv-audio-settings{width:min(400px,calc(100% - 28px));max-height:85dvh;overflow:auto;padding:22px;background:linear-gradient(135deg,#2a1c10,#100c09);border:1px solid #b58b53;color:#f5e5c9;box-shadow:0 20px 80px #000b;font:14px/1.5 Arial,sans-serif}#lv-audio-settings::backdrop{background:#070503b0;backdrop-filter:blur(4px)}#lv-audio-settings h2{font:400 28px Georgia,serif;margin:0 0 12px;color:#f6d7a4}#lv-audio-settings label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0}#lv-audio-settings input{accent-color:#d9b27a}#lv-audio-settings input[type=range]{width:100%}#lv-audio-settings button{background:#332315;border:1px solid #ad8653;color:#f5d7a5;padding:10px 14px;cursor:pointer;margin:8px 5px 0 0}#lv-audio-settings p{font-size:12px;color:#c6ad8b}#lv-route-load{position:fixed;inset:0 0 var(--lv-player-space);display:grid;place-items:center;background:#100c09;color:#e7c18a;z-index:12001;font:14px Georgia,serif;letter-spacing:.12em}#lv-route-load[hidden]{display:none!important}
+@media(max-width:520px){:root{--lv-player-space:104px}#lv-ambient-player{padding:8px 10px;border-radius:15px}#lv-ambient-player .lv-main{gap:3px}#lv-ambient-player .lv-title{font-size:13px}#lv-ambient-player .lv-kicker{font-size:7px}#lv-ambient-player button{min-width:25px;padding:4px}#lv-volume{width:48px}#lv-ambient-player .lv-volume{gap:3px}#lv-ambient-player .lv-volume label{display:none}}
+`;
+document.head.append(style);document.body.classList.add('lv-audio-owner');
+const svg=(p)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const icons={play:svg('<path d="M9 5l11 7-11 7z" fill="currentColor" stroke="none"/>'),pause:svg('<path d="M9 5v14M15 5v14" stroke-width="2.8"/>'),prev:svg('<path d="M6 5v14M18 5l-10 7 10 7z"/>'),next:svg('<path d="M18 5v14M6 5l10 7-10 7z"/>'),sound:svg('<path d="M3 10v4h4l5 4V6L7 10zM16 9c2 1 2 5 0 6M19 6c4 3 4 9 0 12"/>'),mute:svg('<path d="M3 10v4h4l5 4V6L7 10zM16 9l6 6m0-6-6 6"/>')};
+const player=document.createElement('section');player.id='lv-ambient-player';player.setAttribute('aria-label','Loviatar ambient music player');
+player.innerHTML=`<div class="lv-main"><button id="lv-prev" type="button" aria-label="Previous track" title="Previous track">${icons.prev}</button><button id="lv-play" type="button" aria-label="Play music" title="Play or pause music">${icons.play}</button><button id="lv-next" type="button" aria-label="Next track" title="Next track">${icons.next}</button><div class="lv-track"><span class="lv-kicker">✧ Arcane soundscape <span id="lv-track-no"></span></span><span class="lv-title" id="lv-track-title"></span></div><div class="lv-volume"><label for="lv-volume">Music</label><input type="range" id="lv-volume" aria-label="Music volume" min="0" max="100" value="30"><output id="lv-volume-label">30%</output></div><button id="lv-settings" type="button" aria-label="Sound effect settings" title="Sound effect settings">${icons.sound}</button></div><div class="lv-progress"><span id="lv-elapsed">0:00</span><input id="lv-seek" type="range" aria-label="Track position" min="0" max="1000" value="0" disabled><span id="lv-duration">0:00</span></div><p id="lv-state" role="status"></p>`;
+document.body.append(player);
+const $=id=>document.getElementById(id), playBtn=$('lv-play'), seek=$('lv-seek'), status=$('lv-state');
+const settings=document.createElement('dialog');settings.id='lv-audio-settings';settings.setAttribute('aria-labelledby','lv-audio-title');settings.innerHTML=`<h2 id="lv-audio-title">Arcane sounds</h2><p>Delicate, layered chimes. Music and effects are independently adjustable.</p><label>Interface sound effects <input type="checkbox" id="lv-effects" ${effectsOn?'checked':''}></label><label>Hover ripples <input type="checkbox" id="lv-hover" ${hoverOn?'checked':''}></label><label for="lv-effect-volume">Effects volume <output id="lv-effect-value">${effectVolume}%</output></label><input type="range" id="lv-effect-volume" min="0" max="100" value="${effectVolume}"><button type="button" id="lv-preview-sound">Preview chime</button><button type="button" id="lv-close-settings">Done</button><p id="lv-effect-status" role="status"></p>`;document.body.append(settings);
+function refresh(){const playing=!music.paused&&!music.ended;playBtn.innerHTML=playing?icons.pause:icons.play;playBtn.setAttribute('aria-label',playing?'Pause music':'Play music');$('lv-track-title').textContent=tracks[track].title;$('lv-track-title').title=tracks[track].title;$('lv-track-no').textContent=`· ${track+1}/${tracks.length}`;$('lv-volume-label').textContent=volume+'%';$('lv-settings').innerHTML=effectsOn?icons.sound:icons.mute;$('lv-settings').setAttribute('aria-label',`Sound effect settings (${effectsOn?'on':'off'})`);status.textContent=failed?'Track unavailable. Try Next or check the music files.':musicOn&&blocked?'Tap anywhere or press Play to begin the music.':'';}
+function applyVolume(){music.volume=clamp(volume/100*(ducked ? .22 : 1),0,1);}
+function setTrack(i,time=0){playGeneration++;attempt=null;track=(i+tracks.length)%tracks.length;pendingTime=time;audioReady=false;failed=false;blocked=false;music.src=tracks[track].url;music.load();seek.value=0;seek.disabled=true;$('lv-elapsed').textContent=fmt(time);$('lv-duration').textContent='0:00';refresh();}
+function start(){if(!musicOn||failed||!music.paused)return Promise.resolve();if(attempt)return attempt;try{const generation=playGeneration,p=music.play();attempt=Promise.resolve(p).then(()=>{if(generation!==playGeneration)return;blocked=false;refresh();},e=>{if(generation!==playGeneration)return;if(e.name!=='AbortError'){blocked=e.name==='NotAllowedError';if(!blocked)failed=true;}refresh();}).finally(()=>{if(generation===playGeneration)attempt=null;});return attempt;}catch(_){blocked=true;refresh();return Promise.resolve();}}
+function changeTrack(i){music.pause();attempt=null;setTrack(i);remember();if(musicOn)start();}
+music.addEventListener('loadedmetadata',()=>{audioReady=true;if(pendingTime>0&&Number.isFinite(music.duration))try{music.currentTime=Math.min(pendingTime,Math.max(0,music.duration-.1));}catch(_){}pendingTime=0;seek.disabled=false;$('lv-duration').textContent=fmt(music.duration);});
+music.addEventListener('timeupdate',()=>{if(Number.isFinite(music.duration)&&music.duration>0)seek.value=String(Math.round(1000*music.currentTime/music.duration));$('lv-elapsed').textContent=fmt(music.currentTime);});
+music.addEventListener('play',()=>{blocked=false;refresh();});music.addEventListener('pause',refresh);music.addEventListener('ended',()=>changeTrack(track+1));music.addEventListener('error',()=>{failed=true;refresh();});
+playBtn.addEventListener('click',()=>{if(!music.paused){musicOn=false;music.pause();}else{musicOn=true;failed=false;blocked=false;if(music.error)setTrack(track);start();}prefs();refresh();});
+$('lv-prev').onclick=()=>changeTrack(track-1);$('lv-next').onclick=()=>changeTrack(track+1);
+$('lv-volume').oninput=e=>{volume=Number(e.target.value);applyVolume();refresh();};seek.oninput=()=>{if(Number.isFinite(music.duration))music.currentTime=Number(seek.value)/1000*music.duration;};
+window.addEventListener('pagehide',remember);window.addEventListener('pageshow',e=>{if(e.persisted&&musicOn)start();});setInterval(remember,2000);
+// Polyphony: each hovered element has its own short cooldown, independent voices and long release.
+const AC=window.AudioContext||window.webkitAudioContext;let ctx,master,compressor;const voices=new Set(), lastHover=new WeakMap();
+function gain(){if(ctx&&master)master.gain.setTargetAtTime(effectsOn ? .52*Math.pow(effectVolume/100,.8):0,ctx.currentTime,.035);}
+function unlock(){if(!AC||!effectsOn)return;try{if(!ctx){ctx=new AC();master=ctx.createGain();master.gain.value=0;compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-24;compressor.knee.value=18;compressor.ratio.value=6;master.connect(compressor);compressor.connect(ctx.destination);gain();}if(ctx.state==='suspended')ctx.resume().catch(()=>{});}catch(_){} }
+function tone(f,offset,duration,amp){if(voices.size>=90)return;const t=ctx.currentTime+offset,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.00001,t);g.gain.exponentialRampToValueAtTime(amp,t+.045);g.gain.exponentialRampToValueAtTime(.00001,t+duration);o.connect(g);g.connect(master);voices.add(o);o.onended=()=>{voices.delete(o);o.disconnect();g.disconnect();};o.start(t);o.stop(t+duration+.02);}
+function bell(f,t,d,a){tone(f,t,d,a);tone(f*2.005,t,d*.64,a*.16);tone(f*3.01,t,d*.38,a*.032);}
+function chime(kind,index=0){if(!effectsOn||!effectVolume||!ctx||ctx.state!=='running'||document.hidden)return;const notes=[523.25,587.33,659.25,783.99,880,659.25];switch(kind){case 'hover':{const f=notes[index%notes.length];bell(f,0,.65,.075);bell(f*1.5,.075,.58,.023);break;}case 'tap':bell(523.25,0,.52,.10);bell(783.99,.05,.58,.05);break;case 'close':bell(587.33,0,.45,.075);bell(392,.09,.55,.05);break;case 'open':bell(392,0,.62,.09);bell(587.33,.08,.70,.07);bell(783.99,.15,.65,.03);break;case 'copy':bell(659.25,0,.55,.12);bell(880,.12,.65,.075);break;case 'orb':bell(261.63,0,1.1,.12);bell(523.25,.07,1,.10);bell(783.99,.18,.85,.06);bell(1046.5,.28,.7,.025);break;default:bell(659.25,0,.46,.075);}}
+function gesture(e){if(!e.isTrusted)return;unlock();if(musicOn&&music.paused&&!failed&&!e.target?.closest?.('#lv-play,#lv-prev,#lv-next'))start();}
+$('lv-settings').onclick=()=>settings.showModal();$('lv-close-settings').onclick=()=>settings.close();$('lv-effects').onchange=e=>{effectsOn=e.target.checked;prefs();unlock();gain();refresh();};$('lv-hover').onchange=e=>{hoverOn=e.target.checked;prefs();};$('lv-effect-volume').oninput=e=>{effectVolume=Number(e.target.value);$('lv-effect-value').textContent=effectVolume+'%';gain();prefs();};$('lv-preview-sound').onclick=async()=>{unlock();try{await ctx?.resume();}catch(_){}chime('copy');$('lv-effect-status').textContent=!effectsOn?'Enable sound effects first.':ctx?.state==='running'?'Preview chime played.':'Audio is unavailable in this browser.';};
+// Keep the original page alive beneath a same-origin view. Music element is never recreated.
+const initialURL=new URL(location.href), allowed=new Set(['index.html','bot-library.html','bot-bio-templates.html','bot-bio-code-snippets.html','css-code-snippets.html','css-profile-templates.html','about-loviatar.html','resources.html','recommended-creators.html']);
+const routeName=u=>u.pathname.slice(root.pathname.length)||'index.html';
+function isRoute(u){return u.origin===root.origin&&u.pathname.startsWith(root.pathname)&&(allowed.has(routeName(u))||/^[a-z0-9][a-z0-9_-]*\.html$/i.test(routeName(u)));}
+function sameInitial(u){return routeName(u)===routeName(initialURL)&&u.search===initialURL.search;}
+let frame=null, routeVersion=0, frameDoc=null, loadingTimer;
+const loader=document.createElement('div');loader.id='lv-route-load';loader.hidden=true;loader.textContent='✧  Opening the archive…';document.body.append(loader);
+const wired=new WeakSet(), suspended=new Set();
+function setUnderlying(active){if(active){for(const el of document.querySelectorAll("body > header,body > main,body > footer,body > .shell,body > .scene")){if(!el.inert){el.inert=true;suspended.add(el);}}}else{for(const el of suspended)el.inert=false;suspended.clear();document.body.classList.remove("lv-child-privacy");}}
+function navigate(u,push=true){if(!isRoute(u)){location.href=u.href;return;}if(push&&location.href!==u.href){try{history.pushState({lvRoute:true},'',u.href);}catch(_){location.href=u.href;return;}}const version=++routeVersion;clearTimeout(loadingTimer);if(frame){frame.remove();frame=null;frameDoc=null;}if(sameInitial(u)){document.body.classList.remove('lv-route-active');setUnderlying(false);loader.hidden=true;document.title=initialTitle;if(u.hash){try{document.getElementById(decodeURIComponent(u.hash.slice(1)))?.scrollIntoView();}catch(_){}}else window.scrollTo(0,0);return;}
+ document.body.classList.add('lv-route-active');setUnderlying(true);document.body.classList.remove('lv-child-privacy');loader.hidden=false;const next=document.createElement('iframe');next.id='lv-ambient-frame';next.title='Loviatar archive page';next.src=u.href;frame=next;
+ next.addEventListener('error',()=>{if(version===routeVersion){remember();location.href=u.href;}});
+ next.addEventListener('load',()=>{if(version!==routeVersion)return;clearTimeout(loadingTimer);loader.hidden=true;try{frameDoc=next.contentDocument;if(frameDoc){wire(frameDoc);document.body.classList.toggle('lv-child-privacy',!!frameDoc.querySelector('#lovi-analytics-settings'));document.title=frameDoc.title||initialTitle;next.focus();}else throw Error('unavailable');}catch(_){remember();location.href=u.href;}});
+ document.body.append(next);loadingTimer=setTimeout(()=>{if(version===routeVersion&&!loader.hidden){remember();location.href=u.href;}},15000);
+}
+const initialTitle=document.title;window.addEventListener('popstate',()=>navigate(new URL(location.href),false));
+const hoverSelector='.portal,.entry-button,.entry-action,.resource-link,.topbar nav a,.variant,.bot-visit,.chip,.mode,.device,nav a';
+const ignored=el=>!!el.closest('#lv-ambient-player,#lv-audio-settings,.live-preview,.thumb-inner,.frame-shell,.preview-stage,audio,video');
+function wire(d){if(wired.has(d))return;wired.add(d);d.addEventListener('pointerdown',gesture,true);d.addEventListener('keydown',gesture,true);
+ d.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||!hoverOn||!effectsOn)return;const el=e.target?.closest?.(hoverSelector);if(!el||ignored(el)||(e.relatedTarget?.nodeType&&el.contains(e.relatedTarget)))return;const now=performance.now();if(now-(lastHover.get(el)||-1e5)<120)return;lastHover.set(el,now);const list=Array.from(el.parentElement?.querySelectorAll(hoverSelector)||[]);chime('hover',Math.max(0,list.indexOf(el))+(el.closest('.right')?2:0));});
+ d.addEventListener('click',e=>{if(e.defaultPrevented||!e.isTrusted)return;const el=e.target?.closest?.('a,button,summary');if(!el||ignored(el))return;const text=(el.textContent||'').trim().toLowerCase();if(el.matches('.close,.info-close'))chime('close');else if(el.matches('.entry-button,.entry-action,[data-info]'))chime('open');else if(/\bcopy\b/.test(text)||el.hasAttribute('download'))chime('copy');else chime('tap');
+ if(!el.matches('a[href]')||el.hasAttribute('download')||el.target&&el.target!=='_self'||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ let u;try{u=new URL(el.href,d.baseURI);}catch(_){return;}if(!isRoute(u))return;const current=new URL(d.location.href);if(u.pathname===current.pathname&&u.search===current.search&&u.hash)return;if(u.href===location.href){e.preventDefault();return;}e.preventDefault();navigate(u);
+ });
+ // Duck ambient music gently when an actual bio soundtrack is playing, but never for the muted background video.
+ d.addEventListener('play',()=>updateDuck(),true);d.addEventListener('pause',()=>updateDuck(),true);
+ const scene=d.querySelector('.scene'),art=scene?.querySelector('.artwork');if(scene&&art){const orb=d.createElement('button');orb.type='button';orb.title='Touch the crystal';orb.setAttribute('aria-label','Touch the crystal');orb.style.cssText='position:absolute;z-index:1;transform:translate(-50%,-50%);border:0;border-radius:50%;padding:0;background:transparent;cursor:pointer';scene.append(orb);const place=()=>{const a=art.getBoundingClientRect(),s=scene.getBoundingClientRect();if(!a.width||!a.height)return;const scale=Math.max(a.width/1648,a.height/928);orb.style.left=a.left-s.left+(a.width-1648*scale)/2+828*scale+'px';orb.style.top=a.top-s.top+(a.height-928*scale)/2+609*scale+'px';orb.style.width=orb.style.height=clamp(172*scale,38,200)+'px';};place();d.defaultView.addEventListener('resize',place);orb.addEventListener('click',()=>{chime('orb');if(!d.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches&&!d.body.classList.contains('motion-off'))orb.animate([{boxShadow:'0 0 0 0 #e5bd7a55'},{boxShadow:'0 0 35px 45px #e5bd7a00'}],{duration:800,easing:'ease-out'});});}
+}
+function updateDuck(){let active=false;const scan=(d,depth=0)=>{if(!d||depth>2)return;try{for(const m of d.querySelectorAll('audio,video'))if(m!==music&&!m.paused&&!m.ended&&!m.muted&&m.volume>0)active=true;for(const f of d.querySelectorAll('iframe'))scan(f.contentDocument,depth+1);}catch(_){}};scan(frameDoc||document);if(ducked!==active){ducked=active;applyVolume();}}
+wire(document);setInterval(updateDuck,650);setTrack(track,pendingTime);applyVolume();refresh();if(musicOn)start();
 })();
