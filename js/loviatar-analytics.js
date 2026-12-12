@@ -1,4 +1,4 @@
-/* Loviatar — optional GA4 analytics. Add once to each website page. */
+/* Loviatar — GA4 analytics v2, with opt-in diagnostics. */
 (() => {
   'use strict';
   if (window.__loviatarAnalyticsInstalled) return;
@@ -6,7 +6,14 @@
   const ID = 'G-FKG8JBH5Y9';
   const KEY = 'loviatar-analytics-consent-v1';
   const DISABLE = 'ga-disable-' + ID;
-  let choice = null, started = false;
+  let choice = null, started = false, loaded = false, loadState = 'Not requested', testState = 'Not sent';
+  const debug = new URLSearchParams(location.search).get('analytics_debug') === '1';
+  function refreshStatus() {
+    const el = document.getElementById('lovi-analytics-diagnostic');
+    if (el) el.textContent = 'Measurement ID: '+ID+' | Consent: '+(choice || 'Not chosen')+' | Google script: '+loadState+' | Test: '+testState;
+    const test = document.getElementById('lovi-analytics-test');
+    if (test) test.disabled = choice !== 'allow' || !loaded;
+  }
   try { choice = localStorage.getItem(KEY); } catch (_) {}
   if (!['allow','deny'].includes(choice)) choice = null;
   window[DISABLE] = choice !== 'allow';
@@ -20,10 +27,14 @@
     window.gtag('consent','default',{analytics_storage:'denied', ...adDenied});
     window.gtag('consent','update',{analytics_storage:'granted', ...adDenied});
     window.gtag('js',new Date());
-    window.gtag('config',ID,{allow_google_signals:false,allow_ad_personalization_signals:false, page_location:location.origin+location.pathname});
+    window.gtag('config',ID,{allow_google_signals:false,allow_ad_personalization_signals:false, page_location:location.origin+location.pathname, ...(debug ? {debug_mode:true} : {})});
     const tag = document.createElement('script');
     tag.async = true;
     tag.src = 'https://www.googletagmanager.com/gtag/js?id='+ID;
+    loadState = 'Loading'; refreshStatus();
+    tag.onload = () => { loaded = true; loadState = 'Loaded'; refreshStatus(); };
+    tag.onerror = () => { loaded = false; loadState = 'Blocked or failed — check browser protection/network, then reload'; refreshStatus(); };
+    setTimeout(() => { if (!loaded && loadState === 'Loading') {loadState = 'Still loading or blocked'; refreshStatus();} }, 12000);
     document.head.append(tag);
   }
   function event(name, params={}) {
@@ -52,13 +63,14 @@
     const settings = document.createElement('button');
     settings.type = 'button'; settings.id = 'lovi-analytics-settings'; settings.textContent = 'Privacy settings';
     settings.setAttribute('aria-controls',panel.id);
-    function sync() { panel.hidden = choice !== null; settings.hidden = choice === null; settings.setAttribute('aria-expanded',String(!panel.hidden)); }
+    function sync() { panel.hidden = choice !== null && !debug; settings.hidden = choice === null; settings.setAttribute('aria-expanded',String(!panel.hidden)); refreshStatus(); }
     function select(next) {
+      const previous = choice;
       choice = next;
       try { localStorage.setItem(KEY,next); } catch (_) {}
       if (next === 'allow') {
         window[DISABLE] = false;
-        if (started) window.gtag('consent','update',{analytics_storage:'granted',...adDenied});
+        if (started) { window.gtag('consent','update',{analytics_storage:'granted',...adDenied}); if(loaded && previous !== 'allow') event('page_view',{page_location:location.origin+location.pathname}); }
         else start();
       } else {
         window[DISABLE] = true;
@@ -77,6 +89,16 @@
     }
     panel.querySelectorAll('[data-choice]').forEach(b=>b.addEventListener('click',()=>select(b.dataset.choice)));
     settings.addEventListener('click',()=>{panel.hidden=!panel.hidden;settings.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden) panel.querySelector('button').focus();});
+    if (debug) {
+      const status = document.createElement('p'); status.id = 'lovi-analytics-diagnostic'; status.setAttribute('role','status'); status.style.cssText = 'margin:15px 0 8px;overflow-wrap:anywhere;color:#f5d6a0';
+      const test = document.createElement('button'); test.type='button'; test.id='lovi-analytics-test'; test.textContent='Send test event'; test.disabled=true;
+      test.addEventListener('click',()=>{
+        if(choice!=='allow'||!loaded)return;
+        testState='Queued; verify in DebugView or Tag Assistant'; refreshStatus();
+        event('loviatar_test',{debug_mode:true});
+      });
+      panel.append(status,test);
+    }
     document.body.append(panel,settings); sync();
     if(choice==='allow') start();
   }
